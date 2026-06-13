@@ -1,0 +1,16 @@
+# Flutter/Dart
+.dart_tool/
+.pub/
+.pub-cache/
+.packages
+build/
+flutter_*.png
+*.lock
+*.iml
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+*.log
