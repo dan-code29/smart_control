@@ -1,6 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
-void main() {
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Supabase.initialize(
+    url: 'https://lunfkpekilmvkljhozsk.supabase.co',   // ← à remplacer
+    anonKey: 'sb_publishable_5auINRUQeLnQs3hzJUBz2Q_dmElFezF',                       // ← à remplacer
+  );
   runApp(SmartControlApp());
 }
 
@@ -20,7 +26,42 @@ class SmartControlApp extends StatelessWidget {
   }
 }
 
-class DashboardScreen extends StatelessWidget {
+class DashboardScreen extends StatefulWidget {
+  @override
+  _DashboardScreenState createState() => _DashboardScreenState();
+}
+
+class _DashboardScreenState extends State<DashboardScreen> {
+  Map<String, dynamic> stats = {
+    'cameras_count': 0,
+    'lights_count': 0,
+    'ac_count': 0,
+    'critical_alerts': 0,
+  };
+  bool isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    fetchStats();
+  }
+
+  Future<void> fetchStats() async {
+    try {
+      final response = await Supabase.instance.client
+          .from('stats')
+          .select()
+          .single();
+      setState(() {
+        stats = response;
+        isLoading = false;
+      });
+    } catch (e) {
+      print('Erreur chargement stats: $e');
+      setState(() => isLoading = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -32,50 +73,57 @@ class DashboardScreen extends StatelessWidget {
           IconButton(icon: Icon(Icons.settings), onPressed: () {}),
         ],
       ),
-      body: SingleChildScrollView(
-        padding: EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            KpiGrid(),
-            SizedBox(height: 20),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(flex: 2, child: VideoPreviewCard()),
-                SizedBox(width: 16),
-                Expanded(flex: 1, child: IaDetectionsCard()),
-              ],
+      body: isLoading
+          ? Center(child: CircularProgressIndicator())
+          : SingleChildScrollView(
+              padding: EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  KpiGrid(
+                    cameras: stats['cameras_count'] ?? 0,
+                    lights: stats['lights_count'] ?? 0,
+                    ac: stats['ac_count'] ?? 0,
+                    alerts: stats['critical_alerts'] ?? 0,
+                  ),
+                  SizedBox(height: 20),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(flex: 2, child: VideoPreviewCard()),
+                      SizedBox(width: 16),
+                      Expanded(flex: 1, child: IaDetectionsCard()),
+                    ],
+                  ),
+                  SizedBox(height: 20),
+                  Row(
+                    children: [
+                      Expanded(child: SiteMapCard()),
+                      SizedBox(width: 16),
+                      Expanded(child: AssistantChatCard()),
+                    ],
+                  ),
+                  SizedBox(height: 20),
+                  ModesRapidesCard(),
+                  SizedBox(height: 20),
+                  StatsGraphsCard(),
+                  SizedBox(height: 20),
+                  IaAnalysisCard(),
+                  SizedBox(height: 20),
+                  Row(
+                    children: [
+                      Expanded(child: RecommendationsCard()),
+                      SizedBox(width: 16),
+                      Expanded(child: PredictionsCard()),
+                    ],
+                  ),
+                  SizedBox(height: 20),
+                  DomotiqueQuickControl(),
+                  SizedBox(height: 20),
+                  SystemInfoRow(),
+                ],
+              ),
             ),
-            SizedBox(height: 20),
-            Row(
-              children: [
-                Expanded(child: SiteMapCard()),
-                SizedBox(width: 16),
-                Expanded(child: AssistantChatCard()),
-              ],
-            ),
-            SizedBox(height: 20),
-            ModesRapidesCard(),
-            SizedBox(height: 20),
-            StatsGraphsCard(),
-            SizedBox(height: 20),
-            IaAnalysisCard(),
-            SizedBox(height: 20),
-            Row(
-              children: [
-                Expanded(child: RecommendationsCard()),
-                SizedBox(width: 16),
-                Expanded(child: PredictionsCard()),
-              ],
-            ),
-            SizedBox(height: 20),
-            DomotiqueQuickControl(),
-            SizedBox(height: 20),
-            SystemInfoRow(),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -93,9 +141,11 @@ class NavigationDrawer extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('SMART CONTROL', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+                Text('SMART CONTROL',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
                 SizedBox(height: 5),
-                Text('Surveillance - Domotique - Sécurité - IA', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                Text('Surveillance - Domotique - Sécurité - IA',
+                    style: TextStyle(fontSize: 12, color: Colors.grey)),
               ],
             ),
           ),
@@ -117,21 +167,23 @@ class NavigationDrawer extends StatelessWidget {
   }
 }
 
-// ==================== KPI (déjà vu) ====================
+// ==================== KPI ====================
 class KpiGrid extends StatelessWidget {
+  final int cameras, lights, ac, alerts;
+  const KpiGrid({required this.cameras, required this.lights, required this.ac, required this.alerts});
   @override
   Widget build(BuildContext context) {
     return GridView.count(
       shrinkWrap: true,
       physics: NeverScrollableScrollPhysics(),
-      crossAxisCount: 4, // 4 colonnes sur grand écran, mais adaptable
+      crossAxisCount: 4,
       crossAxisSpacing: 16,
       mainAxisSpacing: 16,
       children: [
-        KpiCard(title: 'Caméras', value: '16', subtitle: 'En ligne'),
-        KpiCard(title: 'Lumières', value: '25', subtitle: 'Alarmées'),
-        KpiCard(title: 'Climatiseurs', value: '12', subtitle: 'Actifs'),
-        KpiCard(title: 'Alertes', value: '2', subtitle: 'Critiques'),
+        KpiCard(title: 'Caméras', value: cameras.toString(), subtitle: 'En ligne'),
+        KpiCard(title: 'Lumières', value: lights.toString(), subtitle: 'Alarmées'),
+        KpiCard(title: 'Climatiseurs', value: ac.toString(), subtitle: 'Actifs'),
+        KpiCard(title: 'Alertes', value: alerts.toString(), subtitle: 'Critiques'),
       ],
     );
   }
@@ -259,7 +311,7 @@ class SiteMapCard extends StatelessWidget {
   }
 }
 
-// ==================== ASSISTANT IA (chat simulé) ====================
+// ==================== ASSISTANT IA (CHAT) ====================
 class AssistantChatCard extends StatefulWidget {
   @override
   _AssistantChatCardState createState() => _AssistantChatCardState();
@@ -282,7 +334,7 @@ class _AssistantChatCardState extends State<AssistantChatCard> {
     if (question.trim().isEmpty) return;
     setState(() {
       messages.add({'role': 'user', 'content': question});
-      // Simulation d'une réponse
+      // Simulation d'une réponse (à remplacer par appel API plus tard)
       String reply = "Voici ce que j’ai trouvé entre 20h et 23h hier :\n- 20:15 Mouvement détecté Parking\n- 20:42 Porte arrière ouverte\n- Voir les enregistrements.";
       messages.add({'role': 'bot', 'content': reply});
     });
@@ -483,7 +535,7 @@ class _EventsOverTime extends StatelessWidget {
   }
 }
 
-// ==================== ANALYSE IA (flux vidéo, heatmap) ====================
+// ==================== ANALYSE IA ====================
 class IaAnalysisCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
