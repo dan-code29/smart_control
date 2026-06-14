@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:video_player/video_player.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Supabase.initialize(
     url: 'https://lunfkpekilmvkljhozsk.supabase.co',   // ← à remplacer
-    anonKey: 'sb_publishable_5auINRUQeLnQs3hzJUBz2Q_dmElFezF',                       // ← à remplacer
+    publishableKey: 'sb_publishable_5auINRUQeLnQs3hzJUBz2Q_dmElFezF',                       // ← à remplacer
   );
   runApp(SmartControlApp());
 }
@@ -20,8 +21,185 @@ class SmartControlApp extends StatelessWidget {
         cardColor: Color(0xFF1E1E1E),
         appBarTheme: AppBarTheme(backgroundColor: Colors.black, elevation: 0),
       ),
-      home: DashboardScreen(),
+      home: AuthWrapper(),
       debugShowCheckedModeBanner: false,
+    );
+  }
+}
+
+class AuthWrapper extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final session = Supabase.instance.client.auth.currentSession;
+    if (session != null) {
+      return DashboardScreen();
+    } else {
+      return LoginScreen();
+    }
+  }
+}
+
+class LoginScreen extends StatefulWidget {
+  @override
+  _LoginScreenState createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends State<LoginScreen> {
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+  bool _isLoading = false;
+  String? _errorMessage;
+
+  Future<void> _signIn() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+    try {
+      await Supabase.instance.client.auth.signInWithPassword(
+        email: _emailController.text.trim(),
+        password: _passwordController.text.trim(),
+      );
+      if (mounted) {
+        Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => DashboardScreen()));
+      }
+    } catch (e) {
+      setState(() {
+        _errorMessage = e.toString();
+        _isLoading = false;
+      });
+    }
+  }
+
+  void _goToRegister() {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => RegisterScreen()));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Padding(
+        padding: EdgeInsets.all(24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text('Smart Control', style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold)),
+            SizedBox(height: 40),
+            TextField(
+              controller: _emailController,
+              decoration: InputDecoration(labelText: 'Email', border: OutlineInputBorder()),
+              keyboardType: TextInputType.emailAddress,
+            ),
+            SizedBox(height: 16),
+            TextField(
+              controller: _passwordController,
+              decoration: InputDecoration(labelText: 'Mot de passe', border: OutlineInputBorder()),
+              obscureText: true,
+            ),
+            SizedBox(height: 24),
+            if (_errorMessage != null)
+              Padding(
+                padding: EdgeInsets.only(bottom: 16),
+                child: Text(_errorMessage!, style: TextStyle(color: Colors.red)),
+              ),
+            _isLoading
+                ? CircularProgressIndicator()
+                : ElevatedButton(
+                    onPressed: _signIn,
+                    child: Text('Se connecter'),
+                    style: ElevatedButton.styleFrom(minimumSize: Size(double.infinity, 48)),
+                  ),
+            TextButton(
+              onPressed: _goToRegister,
+              child: Text('Pas de compte ? Inscrivez-vous'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class RegisterScreen extends StatefulWidget {
+  @override
+  _RegisterScreenState createState() => _RegisterScreenState();
+}
+
+class _RegisterScreenState extends State<RegisterScreen> {
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+  final _confirmController = TextEditingController();
+  bool _isLoading = false;
+  String? _errorMessage;
+
+  Future<void> _signUp() async {
+    if (_passwordController.text != _confirmController.text) {
+      setState(() => _errorMessage = 'Les mots de passe ne correspondent pas');
+      return;
+    }
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+    try {
+      await Supabase.instance.client.auth.signUp(
+        email: _emailController.text.trim(),
+        password: _passwordController.text.trim(),
+      );
+      if (mounted) {
+        Navigator.pop(context);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Inscription réussie ! Connectez-vous')));
+      }
+    } catch (e) {
+      setState(() {
+        _errorMessage = e.toString();
+        _isLoading = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text('Inscription')),
+      body: Padding(
+        padding: EdgeInsets.all(24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            TextField(
+              controller: _emailController,
+              decoration: InputDecoration(labelText: 'Email', border: OutlineInputBorder()),
+              keyboardType: TextInputType.emailAddress,
+            ),
+            SizedBox(height: 16),
+            TextField(
+              controller: _passwordController,
+              decoration: InputDecoration(labelText: 'Mot de passe', border: OutlineInputBorder()),
+              obscureText: true,
+            ),
+            SizedBox(height: 16),
+            TextField(
+              controller: _confirmController,
+              decoration: InputDecoration(labelText: 'Confirmer mot de passe', border: OutlineInputBorder()),
+              obscureText: true,
+            ),
+            SizedBox(height: 24),
+            if (_errorMessage != null)
+              Padding(
+                padding: EdgeInsets.only(bottom: 16),
+                child: Text(_errorMessage!, style: TextStyle(color: Colors.red)),
+              ),
+            _isLoading
+                ? CircularProgressIndicator()
+                : ElevatedButton(
+                    onPressed: _signUp,
+                    child: Text('S\'inscrire'),
+                    style: ElevatedButton.styleFrom(minimumSize: Size(double.infinity, 48)),
+                  ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -40,18 +218,27 @@ class _DashboardScreenState extends State<DashboardScreen> {
   };
   bool isLoading = true;
 
+  List<Map<String, dynamic>> cameras = [];
+  String? selectedCameraUrl;
+  VideoPlayerController? _videoController;
+  bool isVideoInitialized = false;
+
   @override
   void initState() {
     super.initState();
     fetchStats();
+    fetchCameras();
+  }
+
+  @override
+  void dispose() {
+    _videoController?.dispose();
+    super.dispose();
   }
 
   Future<void> fetchStats() async {
     try {
-      final response = await Supabase.instance.client
-          .from('stats')
-          .select()
-          .single();
+      final response = await Supabase.instance.client.from('stats').select().single();
       setState(() {
         stats = response;
         isLoading = false;
@@ -62,6 +249,57 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
+  Future<void> fetchCameras() async {
+    try {
+      final response = await Supabase.instance.client.from('cameras').select();
+      setState(() {
+        cameras = List<Map<String, dynamic>>.from(response);
+        if (cameras.isNotEmpty) {
+          selectedCameraUrl = cameras[0]['rtsp_url'];
+          _initializeVideo(selectedCameraUrl!);
+        }
+      });
+    } catch (e) {
+      print('Erreur chargement caméras: $e');
+    }
+  }
+
+  void _initializeVideo(String url) async {
+    if (url.isEmpty) return;
+    // Détection plateforme web
+    if (identical(0, 0)) {
+      // Pour le web, RTSP non supporté
+      if (const bool.fromEnvironment('dart.library.html')) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('Le flux RTSP n\'est pas supporté sur le web. Utilisez l\'application mobile.'),
+        ));
+        setState(() => isVideoInitialized = false);
+        return;
+      }
+    }
+    _videoController?.dispose();
+    _videoController = VideoPlayerController.network(url);
+    try {
+      await _videoController!.initialize();
+      setState(() => isVideoInitialized = true);
+      _videoController!.play();
+    } catch (e) {
+      print('Erreur initialisation vidéo: $e');
+      setState(() => isVideoInitialized = false);
+    }
+  }
+
+  Future<void> _signOut() async {
+    await Supabase.instance.client.auth.signOut();
+    if (mounted) {
+      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => LoginScreen()));
+    }
+  }
+
+  void _openSettings() {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => SettingsScreen(cameras: cameras)));
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -69,8 +307,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
       appBar: AppBar(
         title: Text('TABLEAU DE BORD'),
         actions: [
+          IconButton(icon: Icon(Icons.settings), onPressed: _openSettings),
+          IconButton(icon: Icon(Icons.logout), onPressed: _signOut),
           IconButton(icon: Icon(Icons.notifications), onPressed: () {}),
-          IconButton(icon: Icon(Icons.settings), onPressed: () {}),
         ],
       ),
       body: isLoading
@@ -90,7 +329,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(flex: 2, child: VideoPreviewCard()),
+                      Expanded(flex: 2, child: VideoPreviewCard(
+                        controller: _videoController,
+                        isInitialized: isVideoInitialized,
+                        url: selectedCameraUrl,
+                      )),
                       SizedBox(width: 16),
                       Expanded(flex: 1, child: IaDetectionsCard()),
                     ],
@@ -128,7 +371,183 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 }
 
-// ==================== MENU LATÉRAL ====================
+class SettingsScreen extends StatefulWidget {
+  final List<Map<String, dynamic>> cameras;
+  SettingsScreen({required this.cameras});
+  @override
+  _SettingsScreenState createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  late TextEditingController _urlController;
+  String? _selectedCameraId;
+  bool _isSaving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.cameras.isNotEmpty) {
+      _selectedCameraId = widget.cameras[0]['id'].toString();
+      _urlController = TextEditingController(text: widget.cameras[0]['rtsp_url'] ?? '');
+    } else {
+      _urlController = TextEditingController();
+    }
+  }
+
+  Future<void> _saveUrl() async {
+    if (_selectedCameraId == null) {
+      // Créer une nouvelle caméra
+      try {
+        await Supabase.instance.client.from('cameras').insert({
+          'name': 'Caméra ${DateTime.now().millisecondsSinceEpoch}',
+          'rtsp_url': _urlController.text,
+          'status': 'online',
+        });
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Caméra ajoutée')));
+        Navigator.pop(context, true);
+      } catch (e) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erreur: $e')));
+      }
+      return;
+    }
+    setState(() => _isSaving = true);
+    try {
+      await Supabase.instance.client
+          .from('cameras')
+          .update({'rtsp_url': _urlController.text})
+          .eq('id', int.parse(_selectedCameraId!));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('URL mise à jour')));
+      Navigator.pop(context, true);
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erreur: $e')));
+    } finally {
+      setState(() => _isSaving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text('Paramètres des caméras')),
+      body: Padding(
+        padding: EdgeInsets.all(16),
+        child: Column(
+          children: [
+            if (widget.cameras.isNotEmpty)
+              DropdownButtonFormField<String>(
+                value: _selectedCameraId,
+                items: widget.cameras.map((cam) {
+                  return DropdownMenuItem<String>(
+                    value: cam['id'].toString(),
+                    child: Text(cam['name']),
+                  );
+                }).toList(),
+                onChanged: (value) {
+                  setState(() {
+                    _selectedCameraId = value;
+                    final cam = widget.cameras.firstWhere((c) => c['id'].toString() == value);
+                    _urlController.text = cam['rtsp_url'] ?? '';
+                  });
+                },
+                decoration: InputDecoration(labelText: 'Caméra'),
+              ),
+            SizedBox(height: 20),
+            TextField(
+              controller: _urlController,
+              decoration: InputDecoration(
+                labelText: 'URL du flux (RTSP, HLS, etc.)',
+                hintText: 'ex: rtsp://192.168.1.100:554/stream1',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            SizedBox(height: 20),
+            ElevatedButton(
+              onPressed: _isSaving ? null : _saveUrl,
+              child: Text('Enregistrer'),
+            ),
+            SizedBox(height: 20),
+            Text(
+              'Note : Les flux RTSP sont supportés sur Android et iOS. Sur le web, utilisez une URL HTTP ou HLS.',
+              style: TextStyle(fontSize: 12, color: Colors.grey),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ====================== WIDGET VIDÉO (AFFICHAGE DU FLUX) ======================
+class VideoPreviewCard extends StatelessWidget {
+  final VideoPlayerController? controller;
+  final bool isInitialized;
+  final String? url;
+
+  const VideoPreviewCard({this.controller, required this.isInitialized, this.url});
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('VIDÉOSURVEILLANCE EN DIRECT', style: TextStyle(fontWeight: FontWeight.bold)),
+            Text('Flux configuré dans les paramètres', style: TextStyle(fontSize: 12, color: Colors.grey)),
+            SizedBox(height: 10),
+            Container(
+              height: 180,
+              color: Colors.black54,
+              child: Center(
+                child: _buildVideoContent(context),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildVideoContent(BuildContext context) {
+    if (url == null || url!.isEmpty) {
+      return Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.videocam_off, size: 48, color: Colors.white70),
+          SizedBox(height: 8),
+          Text('Aucun flux configuré', style: TextStyle(fontSize: 12)),
+          TextButton(
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => SettingsScreen(cameras: [])),
+              );
+            },
+            child: Text('Configurer'),
+          ),
+        ],
+      );
+    }
+    if (isInitialized && controller != null && controller!.value.isInitialized) {
+      return AspectRatio(
+        aspectRatio: controller!.value.aspectRatio,
+        child: VideoPlayer(controller!),
+      );
+    } else {
+      return Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          CircularProgressIndicator(),
+          SizedBox(height: 8),
+          Text('Chargement du flux...', style: TextStyle(fontSize: 12)),
+        ],
+      );
+    }
+  }
+}
+
+// ====================== TOUS LES AUTRES WIDGETS (MENU, KPI, etc.) ======================
 class NavigationDrawer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -141,11 +560,9 @@ class NavigationDrawer extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('SMART CONTROL',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+                Text('SMART CONTROL', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
                 SizedBox(height: 5),
-                Text('Surveillance - Domotique - Sécurité - IA',
-                    style: TextStyle(fontSize: 12, color: Colors.grey)),
+                Text('Surveillance - Domotique - Sécurité - IA', style: TextStyle(fontSize: 12, color: Colors.grey)),
               ],
             ),
           ),
@@ -167,7 +584,6 @@ class NavigationDrawer extends StatelessWidget {
   }
 }
 
-// ==================== KPI ====================
 class KpiGrid extends StatelessWidget {
   final int cameras, lights, ac, alerts;
   const KpiGrid({required this.cameras, required this.lights, required this.ac, required this.alerts});
@@ -211,41 +627,6 @@ class KpiCard extends StatelessWidget {
   }
 }
 
-// ==================== VIDÉO SIMULÉE ====================
-class VideoPreviewCard extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('VIDÉOSURVEILLANCE EN DIRECT', style: TextStyle(fontWeight: FontWeight.bold)),
-            Text('Vue principale - Toutes les caméras', style: TextStyle(fontSize: 12, color: Colors.grey)),
-            SizedBox(height: 10),
-            Container(
-              height: 180,
-              color: Colors.black54,
-              child: Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.videocam, size: 48, color: Colors.white70),
-                    SizedBox(height: 8),
-                    Text('19/05/2024 21:42:37', style: TextStyle(fontSize: 12)),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ==================== DÉTECTIONS IA ====================
 class IaDetectionsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -286,7 +667,6 @@ class IaDetectionsCard extends StatelessWidget {
   }
 }
 
-// ==================== PLAN DU SITE ====================
 class SiteMapCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -311,7 +691,6 @@ class SiteMapCard extends StatelessWidget {
   }
 }
 
-// ==================== ASSISTANT IA (CHAT) ====================
 class AssistantChatCard extends StatefulWidget {
   @override
   _AssistantChatCardState createState() => _AssistantChatCardState();
@@ -334,7 +713,6 @@ class _AssistantChatCardState extends State<AssistantChatCard> {
     if (question.trim().isEmpty) return;
     setState(() {
       messages.add({'role': 'user', 'content': question});
-      // Simulation d'une réponse (à remplacer par appel API plus tard)
       String reply = "Voici ce que j’ai trouvé entre 20h et 23h hier :\n- 20:15 Mouvement détecté Parking\n- 20:42 Porte arrière ouverte\n- Voir les enregistrements.";
       messages.add({'role': 'bot', 'content': reply});
     });
@@ -403,7 +781,6 @@ class _AssistantChatCardState extends State<AssistantChatCard> {
   }
 }
 
-// ==================== MODES RAPIDES ====================
 class ModesRapidesCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -433,7 +810,6 @@ class ModesRapidesCard extends StatelessWidget {
   }
 }
 
-// ==================== STATISTIQUES (graphiques simplifiés) ====================
 class StatsGraphsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -535,7 +911,6 @@ class _EventsOverTime extends StatelessWidget {
   }
 }
 
-// ==================== ANALYSE IA ====================
 class IaAnalysisCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -561,7 +936,6 @@ class IaAnalysisCard extends StatelessWidget {
   }
 }
 
-// ==================== RECOMMANDATIONS IA ====================
 class RecommendationsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -583,7 +957,6 @@ class RecommendationsCard extends StatelessWidget {
   }
 }
 
-// ==================== PRÉDICTIONS IA ====================
 class PredictionsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -607,7 +980,6 @@ class PredictionsCard extends StatelessWidget {
   }
 }
 
-// ==================== CONTROLE DOMOTIQUE RAPIDE ====================
 class DomotiqueQuickControl extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -628,7 +1000,6 @@ class DomotiqueQuickControl extends StatelessWidget {
   }
 }
 
-// ==================== INFOS SYSTÈME ====================
 class SystemInfoRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
